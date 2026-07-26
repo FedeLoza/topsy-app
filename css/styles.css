@@ -385,7 +385,7 @@ button {
   }
 
   .tableAlbumsDiv {
-    grid-row: 6;
+    grid-row: 3;
   }
 
   .searchDiv {
@@ -484,7 +484,6 @@ button {
 
   .tableAlbumsDiv {
     grid-column: 3;
-    grid-row: 3;
   }
 
   .searchDiv {
