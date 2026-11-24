@@ -43,6 +43,9 @@ To solve this, I implemented a serverless proxy using Vercel Functions so the fr
 - Better original release year detection
 - Improved mobile experience
 - Better album filtering
+- Include Books
+- Include Games
+- Include Movies
 
 ## Live Demo
 
