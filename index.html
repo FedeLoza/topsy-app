@@ -47,21 +47,24 @@
       </div>
 
       <div class="controls">
-        <label>
-          Rows:
-          <span id="valorFilas"></span>
-        </label>
+        <div class="control">
+          <label>
+            Rows:
+            <span id="valorFilas"></span>
+          </label>
 
-        <input type="range" id="filas" min="1" max="10" value="5" />
+          <input type="range" id="filas" min="1" max="10" value="5" />
+        </div>
 
         <br />
+        <div class="control">
+          <label>
+            Columns:
+            <span id="valorColumnas"></span>
+          </label>
 
-        <label>
-          Columns:
-          <span id="valorColumnas"></span>
-        </label>
-
-        <input type="range" id="columnas" min="1" max="10" value="5" />
+          <input type="range" id="columnas" min="1" max="10" value="5" />
+        </div>
       </div>
 
       <script>
@@ -274,8 +277,6 @@
             const cuadrado = document.createElement("div");
 
             cuadrado.classList.add("cuadrado");
-
-            cuadrado.textContent = contador++;
 
             albumsMatrix[fila][columna] = null;
 
