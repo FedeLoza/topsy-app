@@ -291,7 +291,13 @@ button {
 /* ---------------- */
 
 #gridE {
-  /* background-color: blanchedalmond; */
+  background-color: rgb(54, 54, 54);
+
+  margin: 0;
+
+  padding: 0.5rem;
+
+  border-radius: 0.5rem;
 
   width: 80vw;
 
