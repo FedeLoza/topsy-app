@@ -480,9 +480,13 @@ button {
     grid-template-columns: repeat(3, 1fr);
   }
 
-  .controls {
+  .leftPanel {
     grid-column: 1;
+    grid-row: 3/4;
+    margin-top: 0.5rem;
+  }
 
+  .controls {
     height: max-content;
 
     width: 280px;
@@ -564,7 +568,8 @@ button {
   }
 
   .searchDiv {
-    grid-column: 2;
+    height: max-content;
+    margin-bottom: 1rem;
   }
 
   .carousel-container {
