@@ -436,21 +436,27 @@
       }
 
       function renderList() {
-        tabAlb_ol.innerHTML = "";
+        let html = "";
 
         for (let fila = 0; fila < filasGlobal; fila++) {
           for (let columna = 0; columna < columnasGlobal; columna++) {
             const album = albumsMatrix[fila][columna];
 
             if (album !== null) {
-              tabAlb_ol.innerHTML += `
+              html += `
           <li>
             <strong>${album.title}</strong> - ${album.artist}
           </li>
         `;
             }
           }
+
+          if (fila < filasGlobal - 1) {
+            html += "<br>";
+          }
         }
+
+        tabAlb_ol.innerHTML = html;
       }
 
       window.addEventListener("load", () => {
