@@ -113,17 +113,17 @@
       // ----------------------------
       // API
       // ----------------------------
-
-      async function searchAlbum(artist, album) {
+      async function searchAlbum(query) {
         const params = new URLSearchParams();
-        if (artist) params.set("artist", artist);
-        if (album) params.set("album", album);
+        params.set("q", query);
 
         const response = await fetch(`/api/deezer?${params}`);
         const data = await response.json();
+
         if (!response.ok) {
           throw new Error(data.details || data.error || "Deezer search failed");
         }
+
         if (!Array.isArray(data.data)) {
           throw new Error("Deezer returned an invalid album search response");
         }
@@ -132,13 +132,14 @@
           return (
             typeof albumResult.title === "string" &&
             typeof albumResult.artist?.name === "string" &&
-            typeof (albumResult.cover_xl ||
+            typeof (
+              albumResult.cover_xl ||
               albumResult.cover_big ||
-              albumResult.cover) === "string"
+              albumResult.cover
+            ) === "string"
           );
         });
       }
-
       // ----------------------------
       // RENDER
       // ----------------------------
@@ -165,9 +166,7 @@
 
         const cards = albums.map((albumResult) => {
           const coverUrl =
-            albumResult.cover_xl ||
-            albumResult.cover_big ||
-            albumResult.cover;
+            albumResult.cover_xl || albumResult.cover_big || albumResult.cover;
           const card = document.createElement("div");
           card.className = "card";
           card.draggable = true;
@@ -384,7 +383,6 @@
 
         renderList();
       }
-
     </script>
 
     <script>
@@ -475,10 +473,7 @@
           albumsMatrix[targetRow][targetColumn] = album;
         }
 
-        renderAlbumCell(
-          targetCell,
-          albumsMatrix[targetRow][targetColumn],
-        );
+        renderAlbumCell(targetCell, albumsMatrix[targetRow][targetColumn]);
         renderList();
         draggedAlbum = null;
         clearDragHighlights();
