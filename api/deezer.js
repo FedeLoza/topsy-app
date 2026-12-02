@@ -1,22 +1,50 @@
+function escapeSearchTerm(value) {
+  return value.replace(/(["\\])/g, "\\$1");
+}
+
 export default async function handler(req, res) {
   try {
-    const { q } = req.query;
+    const artist =
+      typeof req.query.artist === "string" ? req.query.artist.trim() : "";
+    const album =
+      typeof req.query.album === "string" ? req.query.album.trim() : "";
+    const query =
+      typeof req.query.q === "string" ? req.query.q.trim() : "";
 
-    if (!q) {
-      return res.status(400).json({
-        error: "Missing query",
+    const searchTerms = [];
+    if (artist) {
+      searchTerms.push(`artist:"${escapeSearchTerm(artist)}"`);
+    }
+    if (album) {
+      searchTerms.push(`album:"${escapeSearchTerm(album)}"`);
+    }
+    if (searchTerms.length === 0 && query) {
+      searchTerms.push(escapeSearchTerm(query));
+    }
+    if (searchTerms.length === 0) {
+      return res.status(400).json({ error: "Artist or album is required" });
+    }
+
+    const params = new URLSearchParams({
+      q: searchTerms.join(" "),
+      limit: "25",
+    });
+    const response = await fetch(
+      `https://api.deezer.com/search/album?${params}`,
+    );
+    const data = await response.json();
+
+    if (!response.ok || data.error) {
+      return res.status(502).json({
+        error: "Deezer album search failed",
+        details: data.error?.message ?? response.statusText,
       });
     }
 
-    const response = await fetch(
-      `https://ws.audioscrobbler.com/2.0/?method=album.search&album=${encodeURIComponent(q)}&limit=30&api_key=51fe457d86075bc17470845141b0015b&format=json`,
-    );
-
-    const data = await response.json();
-
-    res.status(200).json(data);
+    return res.status(200).json(data);
   } catch (error) {
-    res.status(500).json({
+    console.error("Deezer album search failed", error);
+    return res.status(500).json({
       error: "Server error",
       details: error.message,
     });

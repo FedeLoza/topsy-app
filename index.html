@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
 
-    <link rel="icon" href="\assets\favicon.ico" />
+    <link rel="icon" href="assets/favicon.ico" />
 
     <link rel="stylesheet" href="css/styles.css" />
 
@@ -16,6 +16,7 @@
     window.addEventListener("load", () => {
       document.getElementById("filas").value = "5";
       document.getElementById("columnas").value = "5";
+      document.getElementById("artistPlace").value = "";
       document.getElementById("searchPlace").value = "";
     });
   </script>
@@ -39,13 +40,17 @@
 
       <div class="leftPanel">
         <div class="searchDiv">
-          <!-- <label for="search">Search: </label> -->
           <input
             type="search"
-            name="searchInput"
+            name="artistInput"
+            id="artistPlace"
+            placeholder="artist name"
+          />
+          <input
+            type="search"
+            name="albumInput"
             id="searchPlace"
-            class="searchPlace"
-            placeholder="album or artist name"
+            placeholder="album name"
           />
         </div>
         <div class="controls">
@@ -102,79 +107,97 @@
 
     <script>
       const carousel = document.getElementById("carousel");
+      const artistInput = document.getElementById("artistPlace");
       const searchInput = document.getElementById("searchPlace");
 
       // ----------------------------
       // API
       // ----------------------------
 
-      async function searchAlbum(query) {
-        try {
-          const response = await fetch(
-            `https://ws.audioscrobbler.com/2.0/?method=album.search&album=${encodeURIComponent(query)}&api_key=51fe457d86075bc17470845141b0015b&format=json`,
-          );
-          // const response = await fetch(`/api/deezer?q=${query}`);
+      async function searchAlbum(artist, album) {
+        const params = new URLSearchParams();
+        if (artist) params.set("artist", artist);
+        if (album) params.set("album", album);
 
-          const data = await response.json();
-
-          return data.results.albummatches.album
-            .filter((album) => {
-              const imageUrl = album.image?.[3]?.["#text"];
-              return typeof imageUrl === "string" && imageUrl.trim() !== "";
-            })
-            .slice(0, 25);
-        } catch (error) {
-          console.error(error);
-
-          return [];
+        const response = await fetch(`/api/deezer?${params}`);
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.details || data.error || "Deezer search failed");
         }
+        if (!Array.isArray(data.data)) {
+          throw new Error("Deezer returned an invalid album search response");
+        }
+
+        return data.data.filter((albumResult) => {
+          return (
+            typeof albumResult.title === "string" &&
+            typeof albumResult.artist?.name === "string" &&
+            typeof (albumResult.cover_xl ||
+              albumResult.cover_big ||
+              albumResult.cover) === "string"
+          );
+        });
       }
 
       // ----------------------------
       // RENDER
       // ----------------------------
       let cont = 1;
+      let searchGeneration = 0;
 
-      async function loadCarousel(query) {
-        const albums = await searchAlbum(query);
+      async function loadCarousel(artist, album, generation) {
+        let albums;
+        try {
+          albums = await searchAlbum(artist, album);
+        } catch (error) {
+          if (generation !== searchGeneration) return;
+          console.error(error);
+          carousel.textContent = `Could not search Deezer: ${error.message}`;
+          return;
+        }
 
-        let html = "";
+        if (generation !== searchGeneration) return;
 
-        albums.forEach((album) => {
-          html += `
+        if (albums.length === 0) {
+          carousel.textContent = "No albums with cover art were found.";
+          return;
+        }
 
-          <div
-            class="card"
-            data-id="${cont}"
-            data-album="${album.name}"
-            data-artist="${album.artist}"
-            data-img="${album.image[3]["#text"]}"
-          >
+        const cards = albums.map((albumResult) => {
+          const coverUrl =
+            albumResult.cover_xl ||
+            albumResult.cover_big ||
+            albumResult.cover;
+          const card = document.createElement("div");
+          card.className = "card";
+          card.draggable = true;
+          card.dataset.id = String(albumResult.id ?? cont++);
+          card.dataset.album = albumResult.title;
+          card.dataset.artist = albumResult.artist.name;
+          card.dataset.img = coverUrl;
 
-            <img
-              
-              src="${album.image[3]["#text"]}"
-              alt="${album.name}"
-            >
+          const image = document.createElement("img");
+          image.draggable = false;
+          image.src = coverUrl;
+          image.alt = albumResult.title;
 
-            <div class="info">
+          const info = document.createElement("div");
+          info.className = "info";
 
-              <div class="title">
-                ${album.name}
-              </div>
+          const title = document.createElement("div");
+          title.className = "title";
+          title.textContent = albumResult.title;
 
-              <div class="artist">
-                ${album.artist}
-              </div>
+          const artistName = document.createElement("div");
+          artistName.className = "artist";
+          artistName.textContent = albumResult.artist.name;
 
-            </div>
-
-          </div>
-        `;
-          cont++;
+          info.append(title, artistName);
+          card.append(image, info);
+          return card;
         });
 
-        carousel.innerHTML = html;
+        carousel.replaceChildren(...cards);
       }
 
       // ----------------------------
@@ -183,17 +206,25 @@
 
       let timeout;
 
-      searchInput.addEventListener("input", (e) => {
+      function scheduleAlbumSearch() {
         clearTimeout(timeout);
+        const generation = ++searchGeneration;
 
-        const query = e.target.value.trim();
+        const artist = artistInput.value.trim();
+        const album = searchInput.value.trim();
 
-        if (query.length === 0) return;
+        if (!artist && !album) {
+          carousel.replaceChildren();
+          return;
+        }
 
         timeout = setTimeout(() => {
-          loadCarousel(query);
-        }, 800);
-      });
+          loadCarousel(artist, album, generation);
+        }, 1100);
+      }
+
+      artistInput.addEventListener("input", scheduleAlbumSearch);
+      searchInput.addEventListener("input", scheduleAlbumSearch);
 
       // ----------------------------
       // BOTONES
@@ -245,6 +276,8 @@
       let scrollLeft;
 
       carousel.addEventListener("mousedown", (e) => {
+        if (e.target.closest(".card")) return;
+
         isDragging = true;
 
         carousel.classList.add("dragging");
@@ -284,6 +317,28 @@
 
       let filasGlobal = 0;
       let columnasGlobal = 0;
+      let draggedAlbum = null;
+      const gridContainer = document.getElementById("gridE");
+
+      function renderAlbumCell(cell, album) {
+        cell.draggable = Boolean(album);
+
+        if (!album) {
+          cell.innerHTML = "";
+          return;
+        }
+
+        cell.innerHTML = `
+          <img
+            draggable="false"
+            src="${album.img}"
+            style="width:100%; height:100%; object-fit:cover;"
+          >
+          <button class="btnDeleteAlbum" onclick="removeAlbum(${album.id})">
+            x
+          </button>
+        `;
+      }
 
       function crearMatriz() {
         tabAlb_ol.innerHTML = "";
@@ -302,12 +357,10 @@
 
         albumsMatrix = [];
 
-        const contenedor = document.getElementById("gridE");
-
-        contenedor.innerHTML = "";
+        gridContainer.innerHTML = "";
 
         // crea las columnas dinámicamente
-        contenedor.style.gridTemplateColumns = `repeat(${columnas}, 1fr)`;
+        gridContainer.style.gridTemplateColumns = `repeat(${columnas}, 1fr)`;
 
         let indiceAlbum = 0;
 
@@ -323,20 +376,8 @@
 
             cuadrado.dataset.fila = fila;
             cuadrado.dataset.columna = columna;
-
-            if (album) {
-              cuadrado.innerHTML = `
-                <img
-                  src="${album.img}"
-                  style="width:100%; height:100%; object-fit:cover;"
-                >
-                <button class="btnDeleteAlbum" onclick="removeAlbum(${album.id})">
-                  x
-                </button>
-              `;
-            }
-
-            contenedor.appendChild(cuadrado);
+            renderAlbumCell(cuadrado, album);
+            gridContainer.appendChild(cuadrado);
             indiceAlbum++;
           }
         }
@@ -344,9 +385,6 @@
         renderList();
       }
 
-      document
-        .getElementById("btnCrear")
-        .addEventListener("click", crearMatriz);
     </script>
 
     <script>
@@ -355,6 +393,107 @@
     </script>
 
     <script>
+      function clearDragHighlights() {
+        gridContainer
+          .querySelectorAll(".cuadrado.drag-over")
+          .forEach((cell) => cell.classList.remove("drag-over"));
+      }
+
+      carousel.addEventListener("dragstart", (event) => {
+        const card = event.target.closest(".card");
+        if (!card) return;
+
+        draggedAlbum = {
+          album: {
+            id: card.dataset.id,
+            title: card.dataset.album,
+            artist: card.dataset.artist,
+            img: card.dataset.img,
+          },
+          sourceCell: null,
+        };
+        event.dataTransfer.effectAllowed = "copy";
+        event.dataTransfer.setData("text/plain", card.dataset.album);
+      });
+
+      gridContainer.addEventListener("dragstart", (event) => {
+        const cell = event.target.closest(".cuadrado");
+        if (!cell) return;
+
+        const row = Number(cell.dataset.fila);
+        const column = Number(cell.dataset.columna);
+        const album = albumsMatrix[row]?.[column];
+        if (!album) return;
+
+        draggedAlbum = { album, sourceCell: { row, column } };
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", album.title);
+      });
+
+      gridContainer.addEventListener("dragover", (event) => {
+        const cell = event.target.closest(".cuadrado");
+        if (!draggedAlbum || !cell) return;
+
+        event.preventDefault();
+        event.dataTransfer.dropEffect = draggedAlbum.sourceCell
+          ? "move"
+          : "copy";
+        cell.classList.add("drag-over");
+      });
+
+      gridContainer.addEventListener("dragleave", (event) => {
+        const cell = event.target.closest(".cuadrado");
+        if (cell && !cell.contains(event.relatedTarget)) {
+          cell.classList.remove("drag-over");
+        }
+      });
+
+      gridContainer.addEventListener("drop", (event) => {
+        const targetCell = event.target.closest(".cuadrado");
+        if (!draggedAlbum || !targetCell) return;
+
+        event.preventDefault();
+
+        const targetRow = Number(targetCell.dataset.fila);
+        const targetColumn = Number(targetCell.dataset.columna);
+        const { album, sourceCell } = draggedAlbum;
+
+        if (sourceCell) {
+          const sourceAlbum = albumsMatrix[sourceCell.row][sourceCell.column];
+          albumsMatrix[sourceCell.row][sourceCell.column] =
+            albumsMatrix[targetRow][targetColumn];
+          albumsMatrix[targetRow][targetColumn] = sourceAlbum;
+
+          const sourceElement = gridContainer.querySelector(
+            `[data-fila="${sourceCell.row}"][data-columna="${sourceCell.column}"]`,
+          );
+          renderAlbumCell(
+            sourceElement,
+            albumsMatrix[sourceCell.row][sourceCell.column],
+          );
+        } else {
+          albumsMatrix[targetRow][targetColumn] = album;
+        }
+
+        renderAlbumCell(
+          targetCell,
+          albumsMatrix[targetRow][targetColumn],
+        );
+        renderList();
+        draggedAlbum = null;
+        clearDragHighlights();
+      });
+
+      carousel.addEventListener("dragend", () => {
+        draggedAlbum = null;
+        clearDragHighlights();
+      });
+
+      gridContainer.addEventListener("dragend", () => {
+        draggedAlbum = null;
+        clearDragHighlights();
+      });
+
       function insertAlbum() {
         carousel.addEventListener("click", (e) => {
           const card = e.target.closest(".card");
@@ -383,16 +522,7 @@
                   `[data-fila="${fila}"][data-columna="${columna}"]`,
                 );
 
-                // INSERTAR IMAGEN
-                celda.innerHTML = `
-                    <img
-                    src="${album_img}"
-                    style="width:100%; height:100%; object-fit:cover;"
-                    >
-                    <button class="btnDeleteAlbum" onclick="removeAlbum(${data_id})">
-                        x
-                    </button>
-                `;
+                renderAlbumCell(celda, albumsMatrix[fila][columna]);
 
                 renderList();
 
@@ -422,9 +552,8 @@
                 `[data-fila="${fila}"][data-columna="${columna}"]`,
               );
 
+              renderAlbumCell(celda, null);
               renderList();
-
-              celda.innerHTML = "";
 
               console.log(albumsMatrix);
 
