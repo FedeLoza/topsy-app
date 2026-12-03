@@ -140,12 +140,13 @@
       let cont = 1;
       let searchGeneration = 0;
 
-      async function loadCarousel(artist, album, generation) {
+      async function loadCarousel(query, generation) {
         let albums;
         try {
-          albums = await searchAlbum(artist, album);
+          albums = await searchAlbum(query);
         } catch (error) {
           if (generation !== searchGeneration) return;
+
           console.error(error);
           carousel.textContent = `Could not search Deezer: ${error.message}`;
           return;
@@ -201,18 +202,17 @@
 
       function scheduleAlbumSearch() {
         clearTimeout(timeout);
+
         const generation = ++searchGeneration;
+        const query = searchInput.value.trim();
 
-        // const artist = artistInput.value.trim();
-        const album = searchInput.value.trim();
-
-        if (!album) {
+        if (!query) {
           carousel.replaceChildren();
           return;
         }
 
         timeout = setTimeout(() => {
-          loadCarousel(artist, album, generation);
+          loadCarousel(query, generation);
         }, 1100);
       }
 
