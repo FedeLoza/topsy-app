@@ -16,7 +16,6 @@
     window.addEventListener("load", () => {
       document.getElementById("filas").value = "5";
       document.getElementById("columnas").value = "5";
-      // document.getElementById("artistPlace").value = "";
       document.getElementById("searchPlace").value = "";
     });
   </script>
@@ -32,9 +31,7 @@
 
       <div class="carousel-container">
         <button class="prev" id="prev">←</button>
-
         <div class="carousel" id="carousel"></div>
-
         <button class="next" id="next">→</button>
       </div>
 
@@ -93,6 +90,7 @@
       <div id="gridE"></div>
 
       <div class="tableAlbumsDiv">
+        <h1 class="title">Top 25 Albums</h1>
         <table id="tableAlbums">
           <ol id="TA_OL"></ol>
         </table>
